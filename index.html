@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High Point Free Will Baptist Financial Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<!-- Firebase (loads only when opened in a normal browser; the in-app preview skips it and uses local save) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f6f4ef;--card:#ffffff;--ink:#20303a;--muted:#6b7a83;--line:#e7e2d8;
+  --teal:#1f7a6d;--teal-soft:#e3f1ee;--gold:#c99a3b;--rose:#c65b52;--blue:#3d6fa3;--green:#4a9d6a;--purple:#7a6bb0;
+  --logo:#C41230;--logo-dark:#a10f28;
+  --shadow:0 1px 3px rgba(30,48,58,.06),0 6px 20px rgba(30,48,58,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.45}
+.wrap{max-width:1100px;margin:0 auto;padding:22px 20px 60px}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between;margin-bottom:8px}
+.title-block h1{margin:0;font-size:26px;letter-spacing:-.3px}
+.title-block .sub{color:var(--muted);font-size:14px;margin-top:2px}
+.church-name{font:inherit;font-size:26px;font-weight:700;letter-spacing:-.3px;border:none;background:transparent;color:var(--ink);width:min(520px,70vw);padding:2px 4px;border-radius:8px}
+.church-name:focus{outline:2px solid var(--teal-soft);background:#fff}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,input,button{font:inherit}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 14px;color:var(--ink);box-shadow:var(--shadow)}
+select.pill{-webkit-appearance:none;appearance:none;padding-right:34px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7a83' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>");background-repeat:no-repeat;background-position:right 12px center}
+.btn{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;box-shadow:var(--shadow);transition:transform .05s ease}
+.btn:hover{border-color:var(--teal)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn.ghost{background:transparent;box-shadow:none}
+.btn.danger{color:var(--rose)}
+.btn.small{padding:6px 10px;font-size:13px}
+
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow)}
+.card .label{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%}
+.card .val{font-size:26px;font-weight:700;margin-top:8px;letter-spacing:-.4px}
+.card .foot{font-size:12px;color:var(--muted);margin-top:4px}
+.val.pos{color:var(--green)}.val.neg{color:var(--rose)}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+.panel h2{margin:0 0 2px;font-size:16px}
+.panel .hint{color:var(--muted);font-size:13px;margin:0 0 14px}
+.chart-box{position:relative;height:260px}
+.chart-box.tall{height:300px}
+
+.fund{padding:12px 0;border-bottom:1px solid var(--line)}
+.fund:last-child{border-bottom:none}
+.fund .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.fund .name{font-weight:600}
+.fund .amt{font-variant-numeric:tabular-nums}
+.fund .goal{color:var(--muted);font-size:12px}
+.bar{height:10px;border-radius:999px;background:#eee7db;margin-top:8px;overflow:hidden}
+.bar > i{display:block;height:100%;border-radius:999px}
+
+.budget-row{display:grid;grid-template-columns:150px 1fr 120px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.budget-row:last-child{border-bottom:none}
+.budget-row .cat{font-size:14px}
+.budget-bar{height:22px;border-radius:8px;background:#f0ece2;position:relative;overflow:hidden}
+.budget-bar > i{position:absolute;left:0;top:0;bottom:0;border-radius:8px}
+.budget-bar .plan{position:absolute;top:-3px;bottom:-3px;width:2px;background:#20303a;opacity:.55}
+.budget-num{text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted);display:flex;align-items:center;justify-content:flex-end;gap:2px}
+.budget-num b{color:var(--ink)}
+.budget-edit{width:74px;text-align:right;border:1px solid transparent;border-radius:6px;padding:3px 5px;font:inherit;font-size:13px;color:var(--muted);background:transparent;font-variant-numeric:tabular-nums;cursor:text}
+.budget-edit:hover{border-color:var(--line);background:#faf8f3}
+.budget-edit:focus{outline:none;border-color:var(--teal);background:#fff;color:var(--ink)}
+
+.addbar{display:grid;grid-template-columns:110px 1fr 1fr 1fr 140px auto;gap:10px;align-items:end}
+.addbar label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.addbar .field input,.addbar .field select{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff}
+.addbar .field input:focus,.addbar .field select:focus{outline:2px solid var(--teal-soft);border-color:var(--teal)}
+.seg{display:inline-flex;background:#f0ece2;border-radius:10px;padding:3px}
+.seg button{border:none;background:transparent;padding:7px 12px;border-radius:8px;cursor:pointer;color:var(--muted);font-size:13px}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:var(--shadow)}
+.seg button.on.income{color:var(--green)}
+.seg button.on.expense{color:var(--rose)}
+
+table{width:100%;border-collapse:collapse;margin-top:6px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);font-size:14px}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+td.amt{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+td.amt.income{color:var(--green)}td.amt.expense{color:var(--rose)}
+.tag{font-size:11px;padding:3px 9px;border-radius:999px;background:var(--teal-soft);color:var(--teal);white-space:nowrap}
+.tag.exp{background:#f7e7e5;color:var(--rose)}
+.x{cursor:pointer;color:var(--muted);border:none;background:none;font-size:16px;padding:2px 6px;border-radius:6px}
+.x:hover{color:var(--rose);background:#f7e7e5}
+.x.edit:hover{color:var(--teal);background:var(--teal-soft)}
+.empty{color:var(--muted);text-align:center;padding:26px;font-size:14px}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin:26px 0 10px}
+.section-head h2{margin:0;font-size:18px}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:30px;color:var(--muted);font-size:12px;text-align:center}
+
+/* Report overlay */
+.overlay{position:fixed;inset:0;background:rgba(30,48,58,.45);display:none;z-index:50;overflow:auto;padding:24px}
+.overlay.open{display:block}
+.report{max-width:820px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.report-tools{position:sticky;top:0;display:flex;gap:10px;justify-content:flex-end;padding:14px 20px;border-bottom:1px solid var(--line);background:#fff;border-radius:14px 14px 0 0}
+.report-body{padding:34px 44px 44px}
+.rep-title{text-align:center;border-bottom:2px solid var(--ink);padding-bottom:16px;margin-bottom:24px}
+.rep-title h1{margin:0;font-size:24px}
+.rep-title .period{color:var(--muted);font-size:15px;margin-top:4px}
+.rep-title .gen{color:var(--muted);font-size:12px;margin-top:6px}
+.rep-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:28px}
+.rep-summary .box{border:1px solid var(--line);border-radius:10px;padding:14px;text-align:center}
+.rep-summary .box .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.rep-summary .box .v{font-size:22px;font-weight:700;margin-top:6px}
+.report h3{font-size:15px;margin:26px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.rep-table{width:100%;border-collapse:collapse}
+.rep-table th,.rep-table td{padding:7px 6px;font-size:13px;border-bottom:1px solid #eee;text-align:left}
+.rep-table th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.4px}
+.rep-table td.n,.rep-table th.n{text-align:right;font-variant-numeric:tabular-nums}
+.rep-table tr.total td{border-top:2px solid var(--ink);border-bottom:none;font-weight:700;padding-top:9px}
+.rep-table .over{color:var(--rose)}
+.rep-note{color:var(--muted);font-size:12px;margin-top:4px}
+.rep-section{margin-bottom:6px}
+@media print{
+  @page{ margin:14mm; }
+  html,body{ background:#fff !important; height:auto !important; overflow:visible !important; }
+  body>.wrap{ display:none !important; }
+  #pinGate{ display:none !important; }
+  #reportOverlay{ position:static !important; inset:auto !important; display:block !important; background:#fff !important; padding:0 !important; margin:0 !important; overflow:visible !important; }
+  #reportOverlay:not(.open){ display:none !important; }
+  #reportOverlay .report{ box-shadow:none !important; max-width:none !important; width:auto !important; border-radius:0 !important; margin:0 !important; }
+  #reportOverlay .report-tools{ display:none !important; }
+  #reportOverlay .report-body{ padding:0 !important; }
+  .rep-section{ break-inside:avoid; page-break-inside:avoid; }
+  .rep-section.entries{ break-inside:auto; page-break-inside:auto; }
+  .rep-summary, .rep-title{ break-inside:avoid; }
+  .rep-table thead{ display:table-header-group; }
+  .rep-table tr{ break-inside:avoid; }
+  .report h3{ break-after:avoid; page-break-after:avoid; }
+  #reportOverlay, #reportOverlay *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+}
+
+/* Settings */
+.settings{display:none;margin:6px 0 20px}
+.settings.open{display:block}
+.settings .grid3{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cfg-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.cfg-row:last-of-type{border-bottom:none}
+.cfg-row input[type=text]{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+.cfg-row input[type=number]{width:110px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;text-align:right}
+.cfg-row input[type=color]{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+.cfg-row .unit{color:var(--muted);font-size:12px}
+.cfg-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.cfg-head h3{margin:0;font-size:15px}
+.cfg-note{color:var(--muted);font-size:12px;margin:2px 0 12px}
+.addline{display:flex;gap:8px;margin-top:12px}
+.addline input{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.settings-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+
+/* Data / sync bar */
+.databar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow);margin:14px 0 4px}
+.databar .status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px;margin-right:auto}
+.databar .status .dot{width:9px;height:9px;border-radius:50%;background:#c9b98a}
+.databar .status.synced .dot{background:var(--green)}
+.databar .status b{color:var(--ink);font-weight:600}
+.hidden{display:none!important}
+
+@media(max-width:860px){
+  .cards{grid-template-columns:1fr 1fr}
+  .grid2,.settings .grid3{grid-template-columns:1fr}
+  .addbar{grid-template-columns:1fr 1fr}
+  .budget-row{grid-template-columns:110px 1fr 92px}
+}
+</style>
+</head>
+<body>
+
+<div class="overlay" id="pinGate" style="background:#f6f4ef;display:none">
+  <div style="max-width:380px;margin:12vh auto 0;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:34px 30px;text-align:center">
+    <h2 style="margin:0 0 8px;font-size:20px;line-height:1.25">High Point Free Will Baptist Financial Dashboard</h2>
+    <div id="gateSignedout">
+      <p class="muted" id="gateSub" style="margin:6px 0 18px">Sign in to view the church finances</p>
+      <input id="emEmail" type="email" autocomplete="username" placeholder="Church email" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:10px">
+      <input id="emPass" type="password" autocomplete="current-password" placeholder="Password" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:6px">
+      <div id="gateErr" style="color:var(--rose);font-size:13px;min-height:16px;margin-bottom:8px"></div>
+      <button class="btn" id="emSignin" style="width:100%;background:var(--logo);border-color:var(--logo);color:#fff;font-weight:600">Sign in</button>
+      <button class="btn ghost small" id="emCreateToggle" style="margin-top:12px">First time here? Set your password</button>
+      <div><button class="btn ghost small" id="emReset" style="margin-top:4px;color:var(--muted)">Forgot password?</button></div>
+    </div>
+    <div id="gateDenied" style="display:none">
+      <p style="margin:12px 0 4px"><b id="deniedEmail"></b> isn\'t on the approved list.</p>
+      <p class="muted" style="margin:0 0 18px">Ask the finance admin to add your email.</p>
+      <button class="btn ghost small" id="signoutBtn">Use a different account</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <header class="top">
+    <div class="title-block">
+      <input class="church-name" id="churchName" value="High Point Free Will Baptist" aria-label="Church name">
+      <div class="sub">Financial Dashboard — finances at a glance, updated whenever you add an entry</div>
+    </div>
+    <div class="controls">
+      <select class="pill" id="monthPick" aria-label="Time period"></select>
+      <button class="btn primary" id="reportBtn" title="Open a clean, printable report for the selected period">📄 Monthly report</button>
+      <button class="btn" id="settingsBtn" title="Set funds, budgets and categories">⚙ Settings</button>
+      <button class="btn ghost" id="sampleBtn" title="Load example data to see how it works">Load sample</button>
+      <button class="btn ghost small" id="signoutTop" style="display:none" title="Sign out">Sign out</button>
+    </div>
+  </header>
+
+  <!-- DATA / SYNC -->
+  <div class="databar">
+    <span class="status synced" id="syncStatus"><span class="dot"></span><span id="syncText">Your entries save automatically</span></span>
+    <button class="btn small ghost" id="openData" title="Optional: connect a file in a shared folder so others can see the same numbers">📂 Connect shared file</button>
+    <button class="btn small ghost" id="saveData" title="Optional: save a backup copy you can keep or share">💾 Backup a copy</button>
+    <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
+  </div>
+
+  <!-- SETTINGS -->
+  <section class="settings" id="settingsPanel">
+    <div class="panel">
+      <div class="cfg-head"><h2 style="margin:0;font-size:18px">Set your funds, budgets & categories</h2>
+        <button class="btn ghost small" id="settingsClose">Close</button></div>
+      <p class="cfg-note">Everything here is yours to change. Edits save automatically and update the whole dashboard. Renaming a fund or category also updates every entry already filed under it.</p>
+
+      <div class="grid3">
+        <div>
+          <div class="cfg-head"><h3>Designated funds &amp; goals</h3></div>
+          <p class="cfg-note">Money set aside for a purpose. Set a goal of 0 for everyday operating money (no goal bar).</p>
+          <div id="cfgFunds"></div>
+          <div class="addline"><input id="newFund" type="text" placeholder="New fund name…"><button class="btn small" id="addFund">Add fund</button></div>
+        </div>
+
+        <div>
+          <div class="cfg-head"><h3>Income sources</h3></div>
+          <p class="cfg-note">The ways money comes in.</p>
+          <div id="cfgIncome"></div>
+          <div class="addline"><input id="newIncome" type="text" placeholder="New income source…"><button class="btn small" id="addIncome">Add source</button></div>
+        </div>
+      </div>
+
+      <div style="margin-top:20px">
+        <div class="cfg-head"><h3>Expense categories &amp; annual budget</h3></div>
+        <p class="cfg-note">Where money goes, and what you plan to spend on each for the year. The budget is the line you compare actual spending against.</p>
+        <div id="cfgExpense"></div>
+        <div class="addline" style="max-width:520px"><input id="newExpense" type="text" placeholder="New expense category…"><button class="btn small" id="addExpense">Add category</button></div>
+      </div>
+
+      <div class="settings-actions">
+        <button class="btn ghost danger small" id="resetDefaults">Reset to defaults</button>
+        <button class="btn primary small" id="settingsDone">Done</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="cards" id="summary"></section>
+
+  <div class="grid2">
+    <div class="panel">
+      <h2>Where money comes in</h2>
+      <p class="hint">Income by source for the selected period</p>
+      <div class="chart-box"><canvas id="incomeChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <h2>Where money goes</h2>
+      <p class="hint">Spending by category for the selected period</p>
+      <div class="chart-box"><canvas id="expenseChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <h2>Income vs. spending over the year</h2>
+    <p class="hint">Green is money in, rose is money out — each month side by side</p>
+    <div class="chart-box tall"><canvas id="trendChart"></canvas></div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <h2>Designated funds</h2>
+      <p class="hint">Money set aside for a specific purpose, and progress toward each goal</p>
+      <div id="funds"></div>
+    </div>
+    <div class="panel">
+      <h2>Budget vs. actual</h2>
+      <p class="hint">Spent so far this year vs. your annual budget — the line marks the budget, the bar is what you've spent</p>
+      <div id="budget"></div>
+    </div>
+  </div>
+
+  <div class="section-head"><h2>Add an entry</h2></div>
+  <div class="panel">
+    <div style="margin-bottom:14px">
+      <span class="seg" id="typeSeg">
+        <button data-type="income" class="on income">Money in</button>
+        <button data-type="expense">Money out</button>
+      </span>
+    </div>
+    <div class="addbar">
+      <div class="field"><label>Date</label><input type="date" id="fDate"></div>
+      <div class="field"><label>Category</label><select id="fCat"></select></div>
+      <div class="field" id="fundField"><label>Fund</label><select id="fFund"></select></div>
+      <div class="field"><label>Note (optional)</label><input type="text" id="fNote" placeholder="e.g. Sunday offering"></div>
+      <div class="field"><label>Amount</label><input type="number" id="fAmt" min="0" step="0.01" placeholder="0.00"></div>
+      <div class="field"><button class="btn primary" id="addBtn" style="width:100%">Add</button><button class="btn ghost small" id="cancelEditBtn" style="width:100%;margin-top:6px;display:none">Cancel edit</button></div>
+    </div>
+  </div>
+
+  <div class="section-head">
+    <h2>All entries</h2>
+    <div class="controls">
+      <span class="muted" id="count"></span>
+      <button class="btn ghost danger" id="clearBtn">Clear all</button>
+    </div>
+  </div>
+  <div class="panel" style="padding:8px 14px">
+    <table>
+      <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Fund</th><th>Note</th><th style="text-align:right">Amount</th><th></th></tr></thead>
+      <tbody id="txBody"></tbody>
+    </table>
+    <div class="empty" id="emptyMsg" style="display:none">No entries yet. Add your first one above, or click “Load sample” to see how it looks.</div>
+  </div>
+
+  <footer>High Point Free Will Baptist Financial Dashboard · Cloud-synced · Build v2026.07.15-1618</footer>
+</div>
+
+<div class="overlay" id="reportOverlay">
+  <div class="report">
+    <div class="report-tools">
+      <button class="btn ghost small" id="repCsv">⬇ Download CSV</button>
+      <button class="btn primary small" id="repPrint">🖨 Print / Save as PDF</button>
+      <button class="btn ghost small" id="repClose">Close</button>
+    </div>
+    <div class="report-body" id="reportBody"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   FIREBASE SETUP  —  paste your project's config below.
+   Get it in Firebase console → Project settings → General →
+   "Your apps". It is safe to include here (not a secret).
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBHVUj6GJ1A0Ag8Q9cA422tU_BUcDeXZe4",
+  authDomain: "high-point-financial-dashboard.firebaseapp.com",
+  projectId: "high-point-financial-dashboard",
+  storageBucket: "high-point-financial-dashboard.firebasestorage.app",
+  messagingSenderId: "283071135778",
+  appId: "1:283071135778:web:b0f0ff80fcb0e608c3ca7b"
+};
+// Google accounts allowed to open the dashboard. Add/remove emails here.
+const ALLOWED_EMAILS = [
+  "pastorthad@highpointfw.com",
+  "ccarter@highpointfw.com",
+  "office@hightpointfw.com"
+];
+// Where the church's data lives in Firestore (collection "apps").
+const CLOUD_DOC = "church-finances";
+/* ============================================================ */
+
+const STORE = 'church_finance_v3';
+const CONFIG_VERSION = '2026-budget-1';
+const PALETTE = ['#1f7a6d','#4a9d6a','#3d6fa3','#c99a3b','#7a6bb0','#c65b52','#d98b6a','#b05b7a','#8aa0a8','#5a8f86'];
+
+function defaults(){
+  return {
+    name:'High Point Free Will Baptist',
+    configVersion: CONFIG_VERSION,
+    funds:[
+      {name:'General Fund', goal:0, color:'#1f7a6d'},
+      {name:'World Program (Missions)', goal:0, color:'#7a6bb0'}
+    ],
+    income:[
+      {name:'Tithes', color:'#1f7a6d'},{name:'Offerings', color:'#4a9d6a'},
+      {name:'Designated Giving', color:'#3d6fa3'},{name:'Fundraising', color:'#c99a3b'},
+      {name:'Other income', color:'#8aa0a8'}
+    ],
+    expense:[
+      {name:'Church Salaries', budget:48000, color:'#c65b52'},
+      {name:'General Expenses', budget:45050, color:'#3d6fa3'},
+      {name:'Utilities', budget:20200, color:'#c99a3b'},
+      {name:'Supplies', budget:7250, color:'#d98b6a'},
+      {name:'Events', budget:6300, color:'#4a9d6a'},
+      {name:'Youth Department', budget:5200, color:'#2f9e8f'},
+      {name:'Miscellaneous', budget:4560, color:'#8aa0a8'},
+      {name:'Special Days', budget:2500, color:'#b05b7a'},
+      {name:'Conference', budget:1035, color:'#6b7a83'},
+      {name:'World Program', budget:0, color:'#7a6bb0'}
+    ],
+    tx:[]
+  };
+}
+
+let state = load();
+let curType = 'income';
+let charts = {};
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE);
+    if(raw){
+      const s=JSON.parse(raw); const d=defaults(); const merged=Object.assign(d, s);
+      if((!s.tx || s.tx.length===0) && s.configVersion!==CONFIG_VERSION){
+        merged.funds=d.funds; merged.income=d.income; merged.expense=d.expense; merged.configVersion=CONFIG_VERSION;
+      }
+      return merged;
+    }
+  }catch(e){}
+  return defaults();
+}
+function save(){ try{ localStorage.setItem(STORE, JSON.stringify(state)); }catch(e){} scheduleAuto(); scheduleCloud(); }
+function money(n){ return (n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function money0(n){ return (n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{maximumFractionDigits:0}); }
+function ym(d){ return (d||'').slice(0,7); }
+function monthLabel(k){ if(k==='all')return 'All time'; const [y,m]=k.split('-'); return new Date(y,m-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}); }
+function colorFor(name){
+  const all=[...state.income,...state.expense]; const f=all.find(c=>c.name===name); return f?f.color:'#9bb0b8';
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function periodKeys(){ return [...new Set(state.tx.map(t=>ym(t.date)).filter(Boolean))].sort().reverse(); }
+function filtered(){ const k=document.getElementById('monthPick').value; return k==='all'?state.tx:state.tx.filter(t=>ym(t.date)===k); }
+
+/* ---------- Dashboard ---------- */
+function renderMonthPick(){
+  const sel=document.getElementById('monthPick'); const prev=sel.value; const keys=periodKeys();
+  sel.innerHTML='<option value="all">All time</option>'+keys.map(k=>`<option value="${k}">${monthLabel(k)}</option>`).join('');
+  if(prev && [...sel.options].some(o=>o.value===prev)) sel.value=prev; else sel.value=keys.length?keys[0]:'all';
+}
+function renderSummary(){
+  const rows=filtered();
+  const income=rows.filter(t=>t.type==='income').reduce((a,b)=>a+b.amount,0);
+  const expense=rows.filter(t=>t.type==='expense').reduce((a,b)=>a+b.amount,0);
+  const net=income-expense;
+  const onHand=state.tx.reduce((a,t)=>a+(t.type==='income'?t.amount:-t.amount),0);
+  document.getElementById('summary').innerHTML=`
+    <div class="card"><div class="label"><span class="dot" style="background:var(--green)"></span>Money in</div><div class="val pos">${money0(income)}</div><div class="foot">this period</div></div>
+    <div class="card"><div class="label"><span class="dot" style="background:var(--rose)"></span>Money out</div><div class="val neg">${money0(expense)}</div><div class="foot">this period</div></div>
+    <div class="card"><div class="label"><span class="dot" style="background:${net>=0?'var(--teal)':'var(--rose)'}"></span>Net this period</div><div class="val ${net>=0?'pos':'neg'}">${money0(net)}</div><div class="foot">${net>=0?'surplus':'shortfall'}</div></div>
+    <div class="card"><div class="label"><span class="dot" style="background:var(--blue)"></span>Total on hand</div><div class="val">${money0(onHand)}</div><div class="foot">across all funds</div></div>`;
+}
+function groupBy(rows,type){ const m={}; rows.filter(t=>t.type===type).forEach(t=>{m[t.category]=(m[t.category]||0)+t.amount;}); return Object.entries(m).sort((a,b)=>b[1]-a[1]); }
+function donut(id,data,key){
+  const ctx=document.getElementById(id); if(charts[key])charts[key].destroy();
+  const p=ctx.parentNode; const em=p.querySelector('.empty-mini'); if(em)em.remove();
+  if(!data.length){ const d=document.createElement('div'); d.className='empty-mini'; d.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px'; d.textContent='No data yet for this period'; p.appendChild(d); return; }
+  charts[key]=new Chart(ctx,{type:'doughnut',
+    data:{labels:data.map(d=>d[0]),datasets:[{data:data.map(d=>d[1]),backgroundColor:data.map(d=>colorFor(d[0])),borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',
+      plugins:{legend:{position:'right',labels:{boxWidth:12,padding:12,font:{size:12}}},tooltip:{callbacks:{label:c=>' '+c.label+': '+money(c.parsed)}}}}});
+}
+function renderTrend(){
+  const keys=[...new Set(state.tx.map(t=>ym(t.date)).filter(Boolean))].sort();
+  const inc=keys.map(k=>state.tx.filter(t=>t.type==='income'&&ym(t.date)===k).reduce((a,b)=>a+b.amount,0));
+  const exp=keys.map(k=>state.tx.filter(t=>t.type==='expense'&&ym(t.date)===k).reduce((a,b)=>a+b.amount,0));
+  const ctx=document.getElementById('trendChart'); if(charts.trend)charts.trend.destroy();
+  charts.trend=new Chart(ctx,{type:'bar',
+    data:{labels:keys.map(k=>{const[y,m]=k.split('-');return new Date(y,m-1,1).toLocaleDateString('en-US',{month:'short'})+" '"+y.slice(2);}),
+      datasets:[{label:'Money in',data:inc,backgroundColor:'#4a9d6a',borderRadius:6,maxBarThickness:34},{label:'Money out',data:exp,backgroundColor:'#c65b52',borderRadius:6,maxBarThickness:34}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{boxWidth:12,padding:14}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+money(c.parsed.y)}}},
+      scales:{y:{beginAtZero:true,ticks:{callback:v=>'$'+v.toLocaleString()}},x:{grid:{display:false}}}}});
+}
+function renderFunds(){
+  document.getElementById('funds').innerHTML=state.funds.map(f=>{
+    const bal=state.tx.reduce((a,t)=>t.fund!==f.name?a:a+(t.type==='income'?t.amount:-t.amount),0);
+    const pct=f.goal>0?Math.max(0,Math.min(100,bal/f.goal*100)):null;
+    return `<div class="fund"><div class="row"><span class="name">${escapeHtml(f.name)}</span><span class="amt" style="font-weight:700;color:${bal>=0?'var(--ink)':'var(--rose)'}">${money(bal)}</span></div>
+      ${f.goal>0?`<div class="bar"><i style="width:${pct}%;background:${f.color}"></i></div><div class="goal">${Math.round(pct)}% of ${money0(f.goal)} goal</div>`:`<div class="goal">Everyday operating money</div>`}</div>`;
+  }).join('') || '<p class="muted">No funds yet — add some in Settings.</p>';
+}
+function renderBudget(){
+  const yr=String(new Date().getFullYear());
+  const cats=state.expense;
+  document.getElementById('budget').innerHTML=cats.map((c,i)=>{
+    const actual=state.tx.filter(t=>t.type==='expense'&&t.category===c.name&&(t.date||'').slice(0,4)===yr).reduce((a,b)=>a+b.amount,0);
+    const plan=c.budget; const scaleMax=Math.max(plan,actual)*1.1||1;
+    const w=Math.min(100,actual/scaleMax*100); const planPos=Math.min(100,plan/scaleMax*100); const over=plan>0&&actual>plan;
+    return `<div class="budget-row"><div class="cat">${escapeHtml(c.name)}</div>
+      <div class="budget-bar"><i style="width:${w}%;background:${over?'var(--rose)':'var(--green)'}"></i>${plan>0?`<span class="plan" style="left:${planPos}%"></span>`:''}</div>
+      <div class="budget-num"><b>${money0(actual)}</b> / $<input class="budget-edit" type="number" min="0" step="100" value="${plan}" data-budget-i="${i}" title="Click to edit this category's annual budget"></div></div>`;
+  }).join('') || '<p class="muted">Add expense categories in Settings to track a budget.</p>';
+}
+function renderTable(){
+  const rows=[...filtered()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.id-a.id);
+  const body=document.getElementById('txBody'); const empty=document.getElementById('emptyMsg');
+  document.getElementById('count').textContent=rows.length+(rows.length===1?' entry':' entries');
+  if(!rows.length){body.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  body.innerHTML=rows.map(t=>`<tr>
+    <td>${t.date?new Date(t.date+'T00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—'}</td>
+    <td><span class="tag ${t.type==='expense'?'exp':''}">${t.type==='income'?'In':'Out'}</span></td>
+    <td>${escapeHtml(t.category)}</td><td>${t.fund?escapeHtml(t.fund):'—'}</td>
+    <td>${t.note?escapeHtml(t.note):'<span class="muted">—</span>'}</td>
+    <td class="amt ${t.type}">${t.type==='expense'?'-':'+'}${money(t.amount)}</td>
+    <td style="text-align:right;white-space:nowrap"><button class="x edit" title="Edit" data-edit="${t.id}">✎</button><button class="x" title="Delete" data-id="${t.id}">✕</button></td></tr>`).join('');
+}
+function renderAll(){
+  renderMonthPick(); const rows=filtered();
+  renderSummary();
+  donut('incomeChart',groupBy(rows,'income'),'income');
+  donut('expenseChart',groupBy(rows,'expense'),'expense');
+  renderTrend(); renderFunds(); renderBudget(); renderTable();
+}
+
+/* ---------- Settings ---------- */
+function renderSettings(){
+  // Funds
+  document.getElementById('cfgFunds').innerHTML=state.funds.map((f,i)=>`
+    <div class="cfg-row">
+      <input type="color" data-k="funds" data-i="${i}" data-f="color" value="${f.color}">
+      <input type="text" data-k="funds" data-i="${i}" data-f="name" value="${escapeHtml(f.name)}">
+      <span class="unit">goal $</span><input type="number" min="0" step="100" data-k="funds" data-i="${i}" data-f="goal" value="${f.goal}">
+      <button class="x" data-del="funds" data-i="${i}" title="Remove">✕</button>
+    </div>`).join('');
+  // Income
+  document.getElementById('cfgIncome').innerHTML=state.income.map((c,i)=>`
+    <div class="cfg-row">
+      <input type="color" data-k="income" data-i="${i}" data-f="color" value="${c.color}">
+      <input type="text" data-k="income" data-i="${i}" data-f="name" value="${escapeHtml(c.name)}">
+      <button class="x" data-del="income" data-i="${i}" title="Remove">✕</button>
+    </div>`).join('');
+  // Expense
+  document.getElementById('cfgExpense').innerHTML=state.expense.map((c,i)=>`
+    <div class="cfg-row">
+      <input type="color" data-k="expense" data-i="${i}" data-f="color" value="${c.color}">
+      <input type="text" data-k="expense" data-i="${i}" data-f="name" value="${escapeHtml(c.name)}">
+      <span class="unit">budget $/yr</span><input type="number" min="0" step="50" data-k="expense" data-i="${i}" data-f="budget" value="${c.budget}">
+      <button class="x" data-del="expense" data-i="${i}" title="Remove">✕</button>
+    </div>`).join('');
+}
+
+document.getElementById('settingsPanel').addEventListener('change', e=>{
+  const el=e.target; const k=el.dataset.k; if(!k)return;
+  const i=+el.dataset.i, f=el.dataset.f; const item=state[k][i]; if(!item)return;
+  if(f==='name'){
+    const old=item.name, nw=el.value.trim(); if(!nw){el.value=old;return;}
+    // propagate rename to existing entries
+    if(k==='funds'){ state.tx.forEach(t=>{if(t.fund===old)t.fund=nw;}); }
+    else { state.tx.forEach(t=>{if(t.category===old)t.category=nw;}); }
+    item.name=nw;
+  } else if(f==='goal'||f==='budget'){ item[f]=Math.max(0,+el.value||0); }
+  else if(f==='color'){ item.color=el.value; }
+  save(); renderAll();
+});
+document.getElementById('settingsPanel').addEventListener('click', e=>{
+  const del=e.target.closest('[data-del]'); if(!del)return;
+  const k=del.dataset.del, i=+del.dataset.i; const item=state[k][i];
+  const used=state.tx.some(t=> k==='funds'? t.fund===item.name : t.category===item.name);
+  if(used && !confirm(`Some entries use "${item.name}". Removing it won't delete those entries, but they'll keep the old label. Remove anyway?`)) return;
+  state[k].splice(i,1); save(); renderSettings(); renderAll(); fillCats();
+});
+function addItem(k,inputId){
+  const inp=document.getElementById(inputId); const name=inp.value.trim(); if(!name)return;
+  const color=PALETTE[state[k].length%PALETTE.length];
+  const item={name,color}; if(k==='funds')item.goal=0; if(k==='expense')item.budget=0;
+  state[k].push(item); inp.value=''; save(); renderSettings(); renderAll(); fillCats();
+}
+document.getElementById('addFund').addEventListener('click',()=>addItem('funds','newFund'));
+document.getElementById('addIncome').addEventListener('click',()=>addItem('income','newIncome'));
+document.getElementById('addExpense').addEventListener('click',()=>addItem('expense','newExpense'));
+['newFund','newIncome','newExpense'].forEach(id=>document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById(id==='newFund'?'addFund':id==='newIncome'?'addIncome':'addExpense').click();}}));
+
+function toggleSettings(open){ document.getElementById('settingsPanel').classList.toggle('open',open); if(open){renderSettings(); window.scrollTo({top:0,behavior:'smooth'});} }
+document.getElementById('settingsBtn').addEventListener('click',()=>toggleSettings(!document.getElementById('settingsPanel').classList.contains('open')));
+document.getElementById('settingsClose').addEventListener('click',()=>toggleSettings(false));
+document.getElementById('settingsDone').addEventListener('click',()=>toggleSettings(false));
+document.getElementById('resetDefaults').addEventListener('click',()=>{
+  if(!confirm('Reset funds, categories and budgets to the starting defaults? Your entries are kept.'))return;
+  const d=defaults(); state.funds=d.funds; state.income=d.income; state.expense=d.expense; save(); renderSettings(); renderAll(); fillCats();
+});
+
+/* ---------- Entry form ---------- */
+function fillCats(){
+  const cats=curType==='income'?state.income:state.expense;
+  document.getElementById('fCat').innerHTML=cats.map(c=>`<option>${escapeHtml(c.name)}</option>`).join('');
+  document.getElementById('fFund').innerHTML=state.funds.map(f=>`<option>${escapeHtml(f.name)}</option>`).join('');
+}
+document.getElementById('typeSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return; curType=b.dataset.type;
+  [...e.currentTarget.children].forEach(c=>c.className=''); b.className='on '+curType; fillCats();
+});
+let editingId=null;
+function exitEditMode(){
+  editingId=null;
+  document.getElementById('addBtn').textContent='Add';
+  document.getElementById('cancelEditBtn').style.display='none';
+  document.getElementById('fAmt').value=''; document.getElementById('fNote').value='';
+}
+function startEdit(id){
+  const t=state.tx.find(x=>x.id===id); if(!t) return;
+  editingId=id;
+  curType=t.type;
+  [...document.getElementById('typeSeg').children].forEach(c=>{c.className=''; if(c.dataset.type===curType) c.className='on '+curType;});
+  fillCats();
+  document.getElementById('fDate').value=t.date||'';
+  document.getElementById('fCat').value=t.category;
+  document.getElementById('fFund').value=t.fund||'';
+  document.getElementById('fNote').value=t.note||'';
+  document.getElementById('fAmt').value=t.amount;
+  document.getElementById('addBtn').textContent='Save changes';
+  document.getElementById('cancelEditBtn').style.display='';
+  document.querySelector('.section-head h2').scrollIntoView({behavior:'smooth',block:'center'});
+}
+document.getElementById('addBtn').addEventListener('click',()=>{
+  const amt=parseFloat(document.getElementById('fAmt').value); const date=document.getElementById('fDate').value;
+  if(!amt||amt<=0){alert('Please enter an amount greater than zero.');return;}
+  if(!date){alert('Please pick a date.');return;}
+  const data={type:curType,date,category:document.getElementById('fCat').value,fund:document.getElementById('fFund').value,note:document.getElementById('fNote').value.trim(),amount:Math.round(amt*100)/100};
+  if(editingId){
+    const t=state.tx.find(x=>x.id===editingId); if(t) Object.assign(t,data);
+    exitEditMode();
+  } else {
+    state.tx.push(Object.assign({id:Date.now()},data));
+    document.getElementById('fAmt').value=''; document.getElementById('fNote').value='';
+  }
+  save(); renderAll();
+});
+document.getElementById('cancelEditBtn').addEventListener('click',exitEditMode);
+document.getElementById('budget').addEventListener('change',e=>{
+  const inp=e.target.closest('.budget-edit'); if(!inp)return;
+  const i=+inp.dataset.budgetI; if(!state.expense[i])return;
+  state.expense[i].budget=Math.max(0,+inp.value||0); save(); renderBudget();
+});
+document.getElementById('budget').addEventListener('keydown',e=>{
+  const inp=e.target.closest('.budget-edit'); if(inp&&e.key==='Enter'){e.preventDefault();inp.blur();}
+});
+document.getElementById('monthPick').addEventListener('change',renderAll);
+document.getElementById('churchName').addEventListener('input',e=>{state.name=e.target.value;save();});
+document.getElementById('txBody').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-edit]'); if(ed){ startEdit(Number(ed.dataset.edit)); return; }
+  const b=e.target.closest('[data-id]'); if(!b)return;
+  const id=Number(b.dataset.id);
+  const t=state.tx.find(x=>x.id===id);
+  if(t && !confirm(`Delete this ${t.type==='income'?'income':'expense'} of $${t.amount.toFixed(2)}?`)) return;
+  if(editingId===id) exitEditMode();
+  state.tx=state.tx.filter(x=>x.id!==id); save(); renderAll();
+});
+document.getElementById('clearBtn').addEventListener('click',()=>{if(confirm('Delete ALL entries? This cannot be undone.')){state.tx=[];save();renderAll();}});
+document.getElementById('sampleBtn').addEventListener('click',()=>{if(state.tx.length&&!confirm('This adds example entries on top of what you have. Continue?'))return;loadSample();save();renderAll();});
+
+function loadSample(){
+  const now=new Date(); const y=now.getFullYear(); const m=String(now.getMonth()+1).padStart(2,'0');
+  const pm=String(now.getMonth()||12).padStart(2,'0'); const py=now.getMonth()===0?y-1:y;
+  let id=Date.now(); const add=o=>state.tx.push(Object.assign({id:id++,fund:'General Fund',note:''},o));
+  add({type:'income',date:`${y}-${m}-04`,category:'Tithes',amount:4200,note:'Sunday tithes'});
+  add({type:'income',date:`${y}-${m}-04`,category:'Offerings',amount:860});
+  add({type:'income',date:`${y}-${m}-11`,category:'Tithes',amount:3980});
+  add({type:'income',date:`${y}-${m}-11`,category:'Designated Giving',amount:1500,fund:'World Program (Missions)',note:'Missions gift'});
+  add({type:'income',date:`${y}-${m}-18`,category:'Fundraising',amount:2300,fund:'World Program (Missions)',note:'Mission dinner'});
+  add({type:'expense',date:`${y}-${m}-01`,category:'Church Salaries',amount:5800});
+  add({type:'expense',date:`${y}-${m}-05`,category:'Utilities',amount:740});
+  add({type:'expense',date:`${y}-${m}-09`,category:'World Program',amount:1200,fund:'World Program (Missions)'});
+  add({type:'expense',date:`${y}-${m}-14`,category:'General Expenses',amount:1650,note:'Building maintenance'});
+  add({type:'expense',date:`${y}-${m}-16`,category:'Events',amount:520,note:'Youth night'});
+  add({type:'expense',date:`${y}-${m}-20`,category:'Miscellaneous',amount:600,note:'Bereavement'});
+  add({type:'income',date:`${py}-${pm}-06`,category:'Tithes',amount:4050});
+  add({type:'income',date:`${py}-${pm}-13`,category:'Offerings',amount:910});
+  add({type:'income',date:`${py}-${pm}-20`,category:'Designated Giving',amount:2000,fund:'World Program (Missions)'});
+  add({type:'expense',date:`${py}-${pm}-02`,category:'Church Salaries',amount:5800});
+  add({type:'expense',date:`${py}-${pm}-08`,category:'Utilities',amount:820});
+  add({type:'expense',date:`${py}-${pm}-19`,category:'Supplies',amount:310});
+}
+
+/* ---------- Reports & export ---------- */
+function currentPeriod(){ return document.getElementById('monthPick').value; }
+function periodTitle(){ const k=currentPeriod(); return k==='all'?'All time':monthLabel(k); }
+
+function buildReport(){
+  const rows=filtered();
+  const income=groupBy(rows,'income'); const expense=groupBy(rows,'expense');
+  const totIn=income.reduce((a,b)=>a+b[1],0); const totOut=expense.reduce((a,b)=>a+b[1],0); const net=totIn-totOut;
+  const gen=new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+
+  let html=`<div class="rep-section"><div class="rep-title"><h1>${escapeHtml(state.name||'High Point Free Will Baptist')}</h1>
+    <div class="period">Financial Report — ${periodTitle()}</div>
+    <div class="gen">Prepared ${gen}</div></div>
+    <div class="rep-summary">
+      <div class="box"><div class="l">Total Income</div><div class="v" style="color:var(--green)">${money(totIn)}</div></div>
+      <div class="box"><div class="l">Total Expenses</div><div class="v" style="color:var(--rose)">${money(totOut)}</div></div>
+      <div class="box"><div class="l">Net ${net>=0?'Surplus':'Shortfall'}</div><div class="v" style="color:${net>=0?'var(--teal)':'var(--rose)'}">${money(net)}</div></div>
+    </div></div>`;
+
+  // Income
+  html+=`<div class="rep-section"><h3>Income by Source</h3><table class="rep-table"><thead><tr><th>Source</th><th class="n">Amount</th><th class="n">Share</th></tr></thead><tbody>`;
+  html+= income.length? income.map(([n,v])=>`<tr><td>${escapeHtml(n)}</td><td class="n">${money(v)}</td><td class="n">${totIn?Math.round(v/totIn*100):0}%</td></tr>`).join('') : `<tr><td colspan="3" class="rep-note">No income recorded this period.</td></tr>`;
+  html+=`<tr class="total"><td>Total</td><td class="n">${money(totIn)}</td><td class="n">100%</td></tr></tbody></table></div>`;
+
+  // Expenses vs budget
+  html+=`<div class="rep-section"><h3>Expenses by Category <span class="rep-note">(spent this year vs. annual budget)</span></h3><table class="rep-table"><thead><tr><th>Category</th><th class="n">Spent (YTD)</th><th class="n">Annual budget</th><th class="n">Remaining</th></tr></thead><tbody>`;
+  const _yr=String(new Date().getFullYear());
+  const ytdByCat={}; state.tx.filter(t=>t.type==='expense'&&(t.date||'').slice(0,4)===_yr).forEach(t=>{ytdByCat[t.category]=(ytdByCat[t.category]||0)+t.amount;});
+  const seen=new Set(); let bTot=0; let expRows='';
+  const _allcats=state.expense.map(c=>c.name).concat(Object.keys(ytdByCat).filter(n=>!state.expense.some(c=>c.name===n)));
+  _allcats.forEach(n=>{
+    if(seen.has(n))return; seen.add(n);
+    const spent=ytdByCat[n]||0; const cfg=state.expense.find(c=>c.name===n); const bud=cfg?cfg.budget:0;
+    if(spent===0 && bud===0) return;
+    bTot+=bud; const diff=bud-spent; const over=spent>bud&&bud>0;
+    expRows+=`<tr><td>${escapeHtml(n)}</td><td class="n${over?' over':''}">${money(spent)}</td><td class="n">${bud?money(bud):'—'}</td><td class="n${over?' over':''}">${bud?money(diff):'—'}</td></tr>`;
+  });
+  const _ytdTot=Object.values(ytdByCat).reduce((a,b)=>a+b,0);
+  html+= expRows || `<tr><td colspan="4" class="rep-note">No expenses recorded yet this year.</td></tr>`;
+  html+=`<tr class="total"><td>Total</td><td class="n">${money(_ytdTot)}</td><td class="n">${money(bTot)}</td><td class="n">${money(bTot-_ytdTot)}</td></tr></tbody></table></div>`;
+
+  // Funds
+  html+=`<div class="rep-section"><h3>Fund Balances <span class="rep-note">(all-time, across every period)</span></h3><table class="rep-table"><thead><tr><th>Fund</th><th class="n">Balance</th><th class="n">Goal</th></tr></thead><tbody>`;
+  html+= state.funds.map(f=>{ const bal=state.tx.reduce((a,t)=>t.fund!==f.name?a:a+(t.type==='income'?t.amount:-t.amount),0);
+    return `<tr><td>${escapeHtml(f.name)}</td><td class="n">${money(bal)}</td><td class="n">${f.goal>0?money(f.goal):'—'}</td></tr>`; }).join('');
+  html+=`</tbody></table></div>`;
+
+  // All entries (long list may span pages, but keeps its heading + repeats column headers)
+  const list=[...rows].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.id-b.id);
+  html+=`<div class="rep-section entries"><h3>All Entries This Period (${list.length})</h3><table class="rep-table"><thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Fund</th><th>Note</th><th class="n">Amount</th></tr></thead><tbody>`;
+  html+= list.length? list.map(t=>`<tr><td>${t.date?new Date(t.date+'T00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—'}</td><td>${t.type==='income'?'In':'Out'}</td><td>${escapeHtml(t.category)}</td><td>${t.fund?escapeHtml(t.fund):'—'}</td><td>${t.note?escapeHtml(t.note):''}</td><td class="n">${t.type==='expense'?'-':'+'}${money(t.amount)}</td></tr>`).join('') : `<tr><td colspan="6" class="rep-note">No entries this period.</td></tr>`;
+  html+=`</tbody></table></div>`;
+
+  document.getElementById('reportBody').innerHTML=html;
+}
+function openReport(){ buildReport(); document.getElementById('reportOverlay').classList.add('open'); document.getElementById('reportOverlay').scrollTop=0; }
+function closeReport(){ document.getElementById('reportOverlay').classList.remove('open'); }
+document.getElementById('reportBtn').addEventListener('click',openReport);
+document.getElementById('repClose').addEventListener('click',closeReport);
+document.getElementById('reportOverlay').addEventListener('click',e=>{ if(e.target.id==='reportOverlay')closeReport(); });
+document.getElementById('repPrint').addEventListener('click',()=>{
+  const ov=document.getElementById('reportOverlay'); ov.classList.add('open');
+  document.title='High Point Financial Report — '+periodTitle();
+  setTimeout(()=>{ window.print(); }, 80);
+});
+
+function downloadCSV(){
+  const list=[...filtered()].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.id-b.id);
+  const esc=s=>{ s=(s==null?'':String(s)); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  const header=['Date','Type','Category','Fund','Note','Amount'];
+  const lines=[header.join(',')];
+  list.forEach(t=>lines.push([t.date,t.type==='income'?'Income':'Expense',t.category,t.fund||'',t.note||'',(t.type==='expense'?-t.amount:t.amount).toFixed(2)].map(esc).join(',')));
+  // totals
+  const totIn=list.filter(t=>t.type==='income').reduce((a,b)=>a+b.amount,0);
+  const totOut=list.filter(t=>t.type==='expense').reduce((a,b)=>a+b.amount,0);
+  lines.push(''); lines.push(['','','','','Total Income',totIn.toFixed(2)].map(esc).join(','));
+  lines.push(['','','','','Total Expenses',(-totOut).toFixed(2)].map(esc).join(','));
+  lines.push(['','','','','Net',(totIn-totOut).toFixed(2)].map(esc).join(','));
+  const blob=new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a');
+  const safe=(state.name||'church').replace(/[^a-z0-9]+/gi,'-').toLowerCase();
+  a.href=url; a.download=`${safe}-finances-${currentPeriod()==='all'?'all-time':currentPeriod()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+document.getElementById('repCsv').addEventListener('click',downloadCSV);
+
+/* ---------- Durable file save / sync ---------- */
+const supportsFS = 'showOpenFilePicker' in window && 'showSaveFilePicker' in window;
+let fileHandle = null;
+let autoTimer = null;
+
+function setSync(text, synced){
+  document.getElementById('syncText').innerHTML = text;
+  document.getElementById('syncStatus').classList.toggle('synced', synced!==false);
+}
+
+/* remember the connected file across reloads */
+function idbReq(mode, fn){
+  return new Promise((res,rej)=>{
+    const o=indexedDB.open('cf-handle',1);
+    o.onupgradeneeded=()=>o.result.createObjectStore('h');
+    o.onsuccess=()=>{ const tx=o.result.transaction('h',mode); const st=tx.objectStore('h'); const r=fn(st); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error); };
+    o.onerror=()=>rej(o.error);
+  });
+}
+const rememberHandle = h => idbReq('readwrite', st=>st.put(h,'file')).catch(()=>{});
+const recallHandle   = () => idbReq('readonly',  st=>st.get('file')).catch(()=>null);
+const forgetHandle   = () => idbReq('readwrite', st=>st.delete('file')).catch(()=>{});
+function nowTime(){ return new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }
+function serialize(){ return JSON.stringify(state, null, 2); }
+
+function applyLoaded(text){
+  let data; try{ data = JSON.parse(text); }catch(e){ alert('That file could not be read as church-finance data.'); return false; }
+  if(!data || typeof data!=='object' || !('tx' in data)){ alert('That does not look like a church-finance data file.'); return false; }
+  state = Object.assign(defaults(), data);
+  save(); document.getElementById('churchName').value = state.name||'High Point Free Will Baptist'; fillCats(); renderAll();
+  return true;
+}
+
+async function ensureWrite(h){
+  try{
+    const opts={mode:'readwrite'};
+    if(await h.queryPermission(opts)==='granted') return true;
+    if(await h.requestPermission(opts)==='granted') return true;
+  }catch(e){}
+  return false;
+}
+async function writeHandle(){
+  if(!fileHandle) return;
+  if(!(await ensureWrite(fileHandle))){ setSync('Permission needed to save — click <b>Save to file</b>'); return; }
+  const w = await fileHandle.createWritable(); await w.write(serialize()); await w.close();
+  setSync(`Auto-syncing to <b>${fileHandle.name}</b> ✓ <span style="opacity:.7">saved ${nowTime()}</span>`, true);
+}
+function scheduleAuto(){
+  if(!fileHandle || !supportsFS) return;
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(()=>{ writeHandle().catch(()=>setSync('Could not auto-save — use <b>Save to file</b>')); }, 700);
+}
+
+async function openDataFile(){
+  if(supportsFS){
+    try{
+      const [h] = await window.showOpenFilePicker({types:[{description:'Church finance data',accept:{'application/json':['.json']}}]});
+      const file = await h.getFile(); const text = await file.text();
+      if(applyLoaded(text)){ fileHandle = h; rememberHandle(h); setSync(`Connected to <b>${h.name}</b> — changes save automatically ✓`, true); writeHandle(); }
+    }catch(e){ if(e && e.name!=='AbortError') alert('Could not open that file.'); }
+  } else {
+    document.getElementById('fileInput').click();
+  }
+}
+async function saveDataFile(){
+  if(supportsFS){
+    try{
+      if(!fileHandle){
+        const safe=(state.name||'church').replace(/[^a-z0-9]+/gi,'-').toLowerCase();
+        fileHandle = await window.showSaveFilePicker({suggestedName:`${safe}-finances-data.json`,types:[{description:'Church finance data',accept:{'application/json':['.json']}}]});
+        rememberHandle(fileHandle);
+      }
+      await writeHandle();
+    }catch(e){ if(e && e.name!=='AbortError') alert('Could not save the file.'); }
+  } else {
+    // download fallback (Safari/Firefox/iPhone)
+    const blob=new Blob([serialize()],{type:'application/json'});
+    const url=URL.createObjectURL(blob); const a=document.createElement('a');
+    const safe=(state.name||'church').replace(/[^a-z0-9]+/gi,'-').toLowerCase();
+    a.href=url; a.download=`${safe}-finances-data.json`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setSync('Data file downloaded — keep it in your shared folder and re-open it to load changes');
+  }
+}
+document.getElementById('openData').addEventListener('click', openDataFile);
+document.getElementById('saveData').addEventListener('click', saveDataFile);
+document.getElementById('fileInput').addEventListener('change', e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader(); r.onload=()=>{ if(applyLoaded(r.result)) setSync('Loaded. Your entries save automatically on this device.'); }; r.readAsText(f);
+  e.target.value='';
+});
+
+/* Try to silently reconnect to a previously connected shared file */
+async function tryReconnect(){
+  if(!supportsFS) return;
+  const h = await recallHandle();
+  if(!h){ return; }
+  try{
+    if(await h.queryPermission({mode:'readwrite'})==='granted'){
+      const file = await h.getFile(); const text = await file.text();
+      if(applyLoaded(text)){ fileHandle = h; setSync(`Auto-syncing to <b>${h.name}</b> ✓`, true); return; }
+    }
+    // permission not auto-granted — offer one-click reconnect
+    setSync(`Your entries save automatically. <b>Reconnect ${h.name}</b> to resume shared sync.`);
+    const btn=document.getElementById('openData'); btn.textContent='🔗 Reconnect '+h.name;
+    btn.onclick=async()=>{
+      try{
+        if(await h.requestPermission({mode:'readwrite'})==='granted'){
+          const file=await h.getFile(); const text=await file.text();
+          if(applyLoaded(text)){ fileHandle=h; setSync(`Auto-syncing to <b>${h.name}</b> ✓`, true); btn.textContent='📂 Connect shared file'; btn.onclick=null; btn.addEventListener('click',openDataFile); }
+        }
+      }catch(err){ forgetHandle(); }
+    };
+  }catch(e){ forgetHandle(); }
+}
+
+/* status + reconnect are orchestrated by startApp() after the PIN gate */
+
+/* ---------- Cloud sync (Firestore) ---------- */
+let db=null, cloudDoc=null, cloudReady=false, applyingRemote=false, cloudTimer=null;
+function cloudConfigured(){ return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey.indexOf('PASTE')!==0; }
+function setCloud(kind){
+  const map={
+    synced:['Auto-syncing to the cloud ✓ <span style="opacity:.7">everyone stays in sync</span>', true],
+    connecting:['Connecting to the cloud…', false],
+    local:['Saved on this device. <span style="opacity:.75">Cloud sync runs in the downloaded file.</span>', true],
+    error:['Cloud unavailable right now — still saved on this device', false]
+  };
+  const m=map[kind]||map.local; setSync(m[0], m[1]);
+}
+function pushCloud(){
+  if(!cloudReady||!cloudDoc) return;
+  cloudDoc.set({state:state, updatedAt:Date.now()}).then(()=>setCloud('synced')).catch(()=>setCloud('error'));
+}
+function scheduleCloud(){
+  if(!cloudReady||applyingRemote) return;
+  clearTimeout(cloudTimer); cloudTimer=setTimeout(pushCloud, 500);
+}
+function initFirebase(){
+  if(!cloudConfigured() || !window.firebase || !firebase.firestore){ setCloud('local'); return; }
+  try{
+    ensureFirebaseApp();
+    db=firebase.firestore();
+    cloudDoc=db.collection('apps').doc(CLOUD_DOC);
+    setCloud('connecting');
+    cloudDoc.onSnapshot(snap=>{
+      if(snap.exists && snap.data() && snap.data().state){
+        const remote=snap.data().state;
+        const hasData = remote.tx && remote.tx.length;
+        if(!hasData && remote.configVersion!==CONFIG_VERSION){
+          // Stale or empty setup in the cloud — replace with the current budget.
+          pushCloud(); return;
+        }
+        applyingRemote=true;
+        state=Object.assign(defaults(), remote);
+        try{ localStorage.setItem(STORE, JSON.stringify(state)); }catch(e){}
+        const cn=document.getElementById('churchName'); if(cn&&document.activeElement!==cn) cn.value=state.name||'High Point Free Will Baptist';
+        fillCats(); renderAll(); applyingRemote=false; setCloud('synced');
+      } else if(!snap.exists){ pushCloud(); }
+    }, err=>{ setCloud('error'); });
+    cloudReady=true;
+  }catch(e){ setCloud('local'); }
+}
+
+/* ---------- Google sign-in gate ---------- */
+let fbApp=null;
+function ensureFirebaseApp(){
+  if(fbApp) return fbApp;
+  if(!window.firebase) return null;
+  fbApp = (firebase.apps && firebase.apps.length) ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+  return fbApp;
+}
+function emailAllowed(e){
+  e=(e||'').toLowerCase().trim();
+  return ALLOWED_EMAILS.map(x=>String(x).toLowerCase().trim()).includes(e);
+}
+let appStarted=false;
+function startApp(){
+  if(appStarted) return; appStarted=true;
+  document.getElementById('churchName').value=state.name||'High Point Free Will Baptist';
+  document.getElementById('fDate').value=new Date().toISOString().slice(0,10);
+  fillCats(); renderAll();
+  initFirebase();
+  if(!cloudConfigured()) tryReconnect();
+}
+function showGate(mode,email){
+  const gate=document.getElementById('pinGate'); gate.style.display='block';
+  document.getElementById('gateSignedout').style.display = mode==='signin' ? 'block':'none';
+  document.getElementById('gateDenied').style.display   = mode==='denied' ? 'block':'none';
+  if(mode==='denied') document.getElementById('deniedEmail').textContent = email||'';
+}
+function runGate(){
+  // No cloud/auth available (e.g. offline preview or opened as a local file): just open.
+  if(!cloudConfigured() || !window.firebase || !firebase.auth){ startApp(); return; }
+  ensureFirebaseApp();
+  const auth=firebase.auth();
+  const $=(id)=>document.getElementById(id);
+  const err=(m)=>{ $('gateErr').textContent=m||''; };
+
+  auth.onAuthStateChanged(user=>{
+    if(user && emailAllowed(user.email)){
+      $('pinGate').style.display='none';
+      const so=$('signoutTop'); if(so){ so.style.display=''; so.onclick=()=>auth.signOut(); }
+      startApp();
+    } else if(user){
+      showGate('denied', user.email);
+    } else {
+      showGate('signin');
+    }
+  });
+
+  let createMode=false;
+  $('emCreateToggle').addEventListener('click',()=>{
+    createMode=!createMode; err('');
+    $('emSignin').textContent = createMode ? 'Create my password' : 'Sign in';
+    $('emCreateToggle').textContent = createMode ? 'Already have a password? Sign in' : 'First time here? Set your password';
+    $('gateSub').textContent = createMode ? 'Set a password for your church email (6+ characters)' : 'Sign in to view the church finances';
+    $('emPass').setAttribute('autocomplete', createMode ? 'new-password' : 'current-password');
+  });
+
+  function go(){
+    const email=$('emEmail').value.trim(); const pass=$('emPass').value;
+    if(!email || !pass){ err('Enter your email and password.'); return; }
+    if(createMode && !emailAllowed(email)){ err('That email isn\'t on the approved list. Check the spelling.'); return; }
+    err('');
+    const p = createMode ? auth.createUserWithEmailAndPassword(email,pass)
+                         : auth.signInWithEmailAndPassword(email,pass);
+    p.catch(e=>{
+      const c=(e&&e.code)||'';
+      if(c==='auth/invalid-login-credentials'||c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found')
+        err('Wrong email or password. First time? Tap “Set your password”.');
+      else if(c==='auth/email-already-in-use') err('You already have a password — tap “Sign in”.');
+      else if(c==='auth/operation-not-allowed') err('Email/Password sign-in isn’t enabled in Firebase yet (Authentication → Sign-in method).');
+      else if(c==='auth/weak-password') err('Password should be at least 6 characters.');
+      else if(c==='auth/invalid-email') err('That doesn’t look like a valid email address.');
+      else err((e&&e.message)||'Sign-in failed. Please try again.');
+    });
+  }
+  $('emSignin').addEventListener('click',go);
+  $('emPass').addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); go(); } });
+  $('emEmail').addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); $('emPass').focus(); } });
+
+  $('emReset').addEventListener('click',()=>{
+    const email=$('emEmail').value.trim();
+    if(!email){ err('Type your email above first, then tap “Forgot password?”'); return; }
+    auth.sendPasswordResetEmail(email)
+      .then(()=>err('Password reset email sent — check your inbox.'))
+      .catch(e=>err((e&&e.message)||'Could not send reset email.'));
+  });
+
+  $('signoutBtn').addEventListener('click', ()=>auth.signOut());
+}
+
+runGate();
+</script>
+</body>
+</html>
